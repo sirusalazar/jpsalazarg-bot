@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import worker, { type Env } from '../src/index';
 
-const env: Env = { APP_VERSION: 'abc123' };
+const env = { APP_VERSION: 'abc123' } as Env;
 
 function call(path: string, init?: RequestInit, bindings: Env = env): Response {
   return worker.fetch(new Request(`https://bot.example${path}`, init), bindings);
@@ -31,7 +31,7 @@ describe('worker', () => {
 
   it.each([
     ['missing', {} as Env],
-    ['empty', { APP_VERSION: '' }],
+    ['empty', { APP_VERSION: '' } as Env],
   ])('reports dev when APP_VERSION is %s', async (_, bindings) => {
     const response = call('/health', undefined, bindings);
 
@@ -59,20 +59,36 @@ describe('wrangler.json', () => {
       main: 'src/index.ts',
       workers_dev: true,
       preview_urls: false,
-      vars: { APP_VERSION: 'dev' },
     });
   });
 
-  it('declares no routes or bindings', () => {
+  it('declares exactly these keys and no routes', () => {
     expect(Object.keys(config).sort()).toEqual([
       '$schema',
       'compatibility_date',
+      'durable_objects',
       'main',
+      'migrations',
       'name',
       'preview_urls',
+      'send_email',
       'vars',
       'workers_dev',
     ]);
-    expect(Object.keys(config.vars)).toEqual(['APP_VERSION']);
+  });
+
+  it('keeps the chat disabled', () => {
+    expect(config.vars).toEqual({ APP_VERSION: 'dev', CHAT_ENABLED: 'false' });
+  });
+
+  it('binds the usage counter as a SQLite Durable Object', () => {
+    expect(config.durable_objects).toEqual({
+      bindings: [{ name: 'USAGE', class_name: 'UsageCounter' }],
+    });
+    expect(config.migrations).toEqual([{ tag: 'v1', new_sqlite_classes: ['UsageCounter'] }]);
+  });
+
+  it('declares an email binding without any address', () => {
+    expect(config.send_email).toEqual([{ name: 'EMAIL' }]);
   });
 });
