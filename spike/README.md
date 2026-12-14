@@ -27,6 +27,13 @@ Secrets (`SPIKE_TOKEN` first, then `GEMINI_API_KEY`) are set with
 `npx wrangler secret put <NAME>`. Delete the Worker when done:
 `npx wrangler delete jpsalazarg-bot-spike`.
 
+## Comparison Workers (`worker-ts/`, `worker-py-bare/`)
+
+`GET /health` only, to compare upload size, startup and CPU time against the
+FastAPI Worker: one in TypeScript with no framework and one in Python with no
+dependencies. Run `npx wrangler deploy` from `worker-ts/` and
+`uv run pywrangler deploy` from `worker-py-bare/`.
+
 ## Load check (`load/`)
 
 Sequential requests to `/health`; prints status, latency and `cf-ray`, and exits
