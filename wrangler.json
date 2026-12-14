@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "jpsalazarg-bot",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-06",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "APP_VERSION": "dev"
+  }
+}

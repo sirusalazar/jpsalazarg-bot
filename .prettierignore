@@ -1,0 +1,6 @@
+dist/
+.wrangler/
+node_modules/
+spike/
+package-lock.json
+worker-configuration.d.ts

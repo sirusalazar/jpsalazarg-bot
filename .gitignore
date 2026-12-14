@@ -1,11 +1,8 @@
-__pycache__/
-*.py[cod]
-.pytest_cache/
-.ruff_cache/
-.venv/
-venv/
+node_modules/
+.wrangler/
+dist/
+.dev.vars*
+spike/
 .env
 .env.*
-!.env.example
-gha-creds-*.json
 .DS_Store
