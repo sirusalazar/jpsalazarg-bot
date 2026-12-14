@@ -1,0 +1,8 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "jpsalazarg-bot-spike",
+  "main": "src/entry.py",
+  "compatibility_date": "2026-12-14",
+  "compatibility_flags": ["python_workers"],
+  "workers_dev": true
+}

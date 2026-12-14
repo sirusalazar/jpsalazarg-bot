@@ -9,3 +9,8 @@ venv/
 !.env.example
 gha-creds-*.json
 .DS_Store
+.dev.vars*
+node_modules/
+python_modules/
+.venv-workers/
+.wrangler/

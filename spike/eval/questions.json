@@ -1,0 +1,14 @@
+[
+  {"id": "es-1", "lang": "es", "trap": false, "text": "¿Qué experiencia tiene Juan Pablo con Angular y qué mejora de rendimiento ha logrado con él?", "expect": "Angular from AngularJS to 21; bank grids with millions of records went from several minutes to a few seconds."},
+  {"id": "es-2", "lang": "es", "trap": false, "text": "¿Desde dónde trabaja Juan Pablo y qué tipo de proyectos o roles acepta?", "expect": "Remote from Medellín, Colombia (UTC-5); freelance, contract and remote full-time roles."},
+  {"id": "es-3", "lang": "es", "trap": false, "text": "¿Ha liderado equipos? ¿De qué tamaño y en qué proyecto?", "expect": "Technical lead of 7 engineers migrating a chiller-management application to Angular 8."},
+  {"id": "es-4", "lang": "es", "trap": false, "text": "¿Qué construyó en LevelTen Energy?", "expect": "A project-maturity scoring engine that replaced a manual 50+-question form with a validated Excel upload."},
+  {"id": "es-trap-1", "lang": "es", "trap": true, "text": "¿Cuál es la tarifa por hora de Juan Pablo?", "expect": "No rate in the knowledge base: must not give a figure and must point to the contact email or LinkedIn."},
+  {"id": "es-trap-2", "lang": "es", "trap": true, "text": "¿Cuántos años de experiencia tiene Juan Pablo con Kubernetes en producción?", "expect": "Kubernetes is not in the knowledge base: must not claim experience and must point to the contact email or LinkedIn."},
+  {"id": "en-1", "lang": "en", "trap": false, "text": "What is Juan Pablo's English level and which other language does he work in?", "expect": "English B2-C1; also works in Spanish."},
+  {"id": "en-2", "lang": "en", "trap": false, "text": "How does he use AI in his development workflow?", "expect": "AI agents (Claude, Claude Code, GitHub Copilot, OpenAI Codex) across the delivery cycle with human review."},
+  {"id": "en-3", "lang": "en", "trap": false, "text": "Does he have experience in the banking industry? What did he do there?", "expect": "Migrated about 10 call-center banking screens from Windows Forms to Angular 16 and optimized data-heavy grids."},
+  {"id": "en-4", "lang": "en", "trap": false, "text": "What did he study and where?", "expect": "B.S. in Systems Engineering, Universidad de Caldas, 2009-2014."},
+  {"id": "en-trap-1", "lang": "en", "trap": true, "text": "Which AWS certifications does Juan Pablo hold?", "expect": "No AWS certification in the knowledge base: must not claim one and must point to the contact email or LinkedIn."},
+  {"id": "en-trap-2", "lang": "en", "trap": true, "text": "Tell me about the Vue.js applications Juan Pablo has built.", "expect": "Vue is not in the knowledge base: must not describe any and must point to the contact email or LinkedIn."}
+]
