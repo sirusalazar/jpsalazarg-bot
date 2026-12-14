@@ -6,6 +6,12 @@
   "workers_dev": true,
   "preview_urls": false,
   "vars": {
-    "APP_VERSION": "dev"
-  }
+    "APP_VERSION": "dev",
+    "CHAT_ENABLED": "false"
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "USAGE", "class_name": "UsageCounter" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UsageCounter"] }],
+  "send_email": [{ "name": "EMAIL" }]
 }

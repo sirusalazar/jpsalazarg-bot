@@ -4,8 +4,9 @@ Backend of the assistant that will answer recruiters' questions on
 [jpsalazarg.com](https://jpsalazarg.com). It is a TypeScript
 [Cloudflare Worker](https://developers.cloudflare.com/workers/) on the Workers Free plan.
 
-**Status: skeleton.** It only reports its health and version. It does not call any
-AI model yet and makes no outbound requests.
+**Status: no chat route yet.** The only route reports health and version. The guards
+that every model request must pass are in place, but no route calls them, so the
+Worker sends nothing to any AI model.
 
 ## Endpoint
 
@@ -16,6 +17,75 @@ The Worker is published on its `workers.dev` address only.
 | `GET /health`                 | `200` `{"status":"ok","version":"<APP_VERSION or dev>"}` |
 | Any other method on `/health` | `405` with `Allow: GET`                                  |
 | Any other path                | `404`                                                    |
+
+## Guards
+
+[`src/guard.ts`](src/guard.ts) exports `withGemini`, the only way to get a Gemini
+client. A lint rule and a test fail if any other module imports
+[`src/gemini.ts`](src/gemini.ts) as a value. The checks run in this order and the
+first one that fails answers the request:
+
+| Order | Check                                                                        | Reason                                                |
+| ----- | ---------------------------------------------------------------------------- | ----------------------------------------------------- |
+| 1     | `CHAT_ENABLED` is exactly `true`                                             | `disabled`                                            |
+| 2     | The country is known and not blocked                                         | `region`                                              |
+| 3     | `GEMINI_API_KEY` and the `CF-Connecting-IP` header are present               | `error`                                               |
+| 4     | The usage counter grants the request; a failed counter call counts as denial | `daily_limit`, `rate_limit`, `visitor_limit`, `error` |
+
+Blocked countries are the EU, the rest of the EEA, Switzerland, the United Kingdom
+and these territories of theirs that have their own ISO code: `AX`, `GF`, `GP`,
+`MQ`, `RE`, `YT`, `MF`, `GI`, `JE`, `GG` and `IM`. A request with no country, `XX`
+or `T1` (Tor) is blocked too.
+
+A denied request gets this body with `cache-control: no-store`:
+
+```json
+{
+  "error": "unavailable",
+  "reason": "region",
+  "message": { "es": "…", "en": "…" },
+  "contact": "mailto:contact@jpsalazarg.com"
+}
+```
+
+| Reason                                       | Status |
+| -------------------------------------------- | ------ |
+| `daily_limit`, `rate_limit`, `visitor_limit` | `429`  |
+| `region`                                     | `451`  |
+| `disabled`, `error`                          | `503`  |
+
+### Usage counter
+
+A single SQLite-backed Durable Object (class `UsageCounter`, binding `USAGE`) keeps
+the counts. It can only be called from this Worker.
+
+| Limit       | Value                              |
+| ----------- | ---------------------------------- |
+| Global      | 400 requests per day, Pacific time |
+| Global      | 10 requests in any 60 seconds      |
+| Per visitor | 10 requests per day, Pacific time  |
+
+Every granted request counts, whatever the model answers. Denied requests do not.
+When the daily limit is reached, one email a day is sent from
+`alertas@jpsalazarg.com` to `ALERT_EMAIL_TO`; without that secret nothing is sent.
+
+The migration tag `v1` is permanent. Renaming or deleting the class needs a new
+migration (`renamed_classes` or `deleted_classes`), never an edit to `v1`.
+
+Once `v1` is deployed, reverting the pull request that added it or rolling back to a
+version older than `v1` is not supported. Fix forward, keeping the `UsageCounter`
+export and the `v1` migration. To turn the chat off, use `CHAT_ENABLED`.
+
+### Data retention
+
+The visitor address is never stored. It is reduced to its `/64` prefix when it is
+IPv6, and only a SHA-256 hash of it, salted with a random value that changes every
+day, is kept in the Durable Object. While a day's salt exists, it can be used to
+check whether a given address visited that day.
+
+Data from previous days is deleted on the next request that reaches the usage
+counter, not at midnight, so it stays if no such request arrives. Cloudflare's point-in-time recovery for Durable Objects can
+keep deleted data for up to 30 days.
 
 ## Run locally
 
@@ -46,11 +116,28 @@ result; `npm run typecheck` fails while the file is out of date.
 
 ## Configuration
 
-[`wrangler.json`](wrangler.json) declares no routes, custom domains or bindings.
+[`wrangler.json`](wrangler.json) declares no routes or custom domains. It binds the
+`USAGE` Durable Object and `EMAIL`, a Cloudflare email sending binding with no
+address in the file.
 
-| Variable      | Purpose                                                               | Default |
-| ------------- | --------------------------------------------------------------------- | ------- |
-| `APP_VERSION` | Version reported by `/health`; the pipeline sets it to the commit SHA | `dev`   |
+| Variable       | Purpose                                                               | Default |
+| -------------- | --------------------------------------------------------------------- | ------- |
+| `APP_VERSION`  | Version reported by `/health`; the pipeline sets it to the commit SHA | `dev`   |
+| `CHAT_ENABLED` | Kill switch: anything other than `true` disables the chat             | `false` |
+
+To turn the chat off, set `CHAT_ENABLED` to `false` in `wrangler.json` through a pull
+request. Changing it in the Cloudflare dashboard works at once, but the next
+deployment overwrites it with the value in the file.
+
+## Secrets
+
+Worker secrets are set with `npx wrangler secret put <NAME>` and never committed.
+Neither is needed to run, test or deploy the Worker as it is.
+
+| Secret           | Purpose                                                | If missing                           |
+| ---------------- | ------------------------------------------------------ | ------------------------------------ |
+| `GEMINI_API_KEY` | Gemini API key, to be set when the chat route is added | Requests are answered with `error`   |
+| `ALERT_EMAIL_TO` | Verified destination address for the daily limit alert | No email is sent; an error is logged |
 
 ## CI/CD
 
