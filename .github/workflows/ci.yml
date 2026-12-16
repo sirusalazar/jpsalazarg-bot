@@ -104,3 +104,15 @@ jobs:
           done
           echo "::error::Expected version $GITHUB_SHA, got ${version:-no version}"
           exit 1
+
+      - name: Smoke test chat gate
+        env:
+          CHAT_URL: https://jpsalazarg-bot.${{ vars.WORKERS_DEV_SUBDOMAIN }}.workers.dev/chat
+        run: |
+          status="$(curl --silent --show-error --max-time 20 --output /dev/null \
+            --write-out '%{http_code}' --request POST "$CHAT_URL")" || status=""
+          if [ "$status" != "401" ]; then
+            echo "::error::Expected 401 from POST /chat without the secret header, got ${status:-no response}"
+            exit 1
+          fi
+          echo "POST /chat without the secret header answers 401"

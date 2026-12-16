@@ -5,8 +5,10 @@ import worker, { type Env } from '../src/index';
 
 const env = { APP_VERSION: 'abc123' } as Env;
 
-function call(path: string, init?: RequestInit, bindings: Env = env): Response {
-  return worker.fetch(new Request(`https://bot.example${path}`, init), bindings);
+const ctx = { waitUntil: () => {} } as unknown as ExecutionContext;
+
+async function call(path: string, init?: RequestInit, bindings: Env = env): Promise<Response> {
+  return worker.fetch(new Request(`https://bot.example${path}`, init), bindings, ctx);
 }
 
 describe('worker', () => {
@@ -22,7 +24,7 @@ describe('worker', () => {
   });
 
   it('reports status and version on GET /health', async () => {
-    const response = call('/health');
+    const response = await call('/health');
 
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toContain('application/json');
@@ -33,20 +35,20 @@ describe('worker', () => {
     ['missing', {} as Env],
     ['empty', { APP_VERSION: '' } as Env],
   ])('reports dev when APP_VERSION is %s', async (_, bindings) => {
-    const response = call('/health', undefined, bindings);
+    const response = await call('/health', undefined, bindings);
 
     expect(await response.json()).toEqual({ status: 'ok', version: 'dev' });
   });
 
-  it.each(['POST', 'PUT', 'DELETE', 'HEAD', 'OPTIONS'])('rejects %s on /health', (method) => {
-    const response = call('/health', { method });
+  it.each(['POST', 'PUT', 'DELETE', 'HEAD', 'OPTIONS'])('rejects %s on /health', async (method) => {
+    const response = await call('/health', { method });
 
     expect(response.status).toBe(405);
     expect(response.headers.get('allow')).toBe('GET');
   });
 
-  it.each(['/', '/nope', '/health/', '/healthz'])('returns 404 for %s', (path) => {
-    expect(call(path).status).toBe(404);
+  it.each(['/', '/nope', '/health/', '/healthz'])('returns 404 for %s', async (path) => {
+    expect((await call(path)).status).toBe(404);
   });
 });
 
@@ -77,8 +79,8 @@ describe('wrangler.json', () => {
     ]);
   });
 
-  it('keeps the chat disabled', () => {
-    expect(config.vars).toEqual({ APP_VERSION: 'dev', CHAT_ENABLED: 'false' });
+  it('enables the chat behind the development secret', () => {
+    expect(config.vars).toEqual({ APP_VERSION: 'dev', CHAT_ENABLED: 'true' });
   });
 
   it('binds the usage counter as a SQLite Durable Object', () => {
