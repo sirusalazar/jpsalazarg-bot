@@ -4,26 +4,90 @@ Backend of the assistant that will answer recruiters' questions on
 [jpsalazarg.com](https://jpsalazarg.com). It is a TypeScript
 [Cloudflare Worker](https://developers.cloudflare.com/workers/) on the Workers Free plan.
 
-**Status: no chat route yet.** The only route reports health and version. The guards
-that every model request must pass are in place, but no route calls them, so the
-Worker sends nothing to any AI model.
+**Status: answers behind a development secret.** `POST /chat` answers recruiters'
+questions in Spanish or English from a public knowledge base. It stays closed to everyone
+without the development secret until the public launch.
 
 ## Endpoint
 
-The Worker is published on its `workers.dev` address only.
+The Worker is published on its `workers.dev` address only. It sends no CORS headers.
 
 | Request                       | Response                                                 |
 | ----------------------------- | -------------------------------------------------------- |
 | `GET /health`                 | `200` `{"status":"ok","version":"<APP_VERSION or dev>"}` |
 | Any other method on `/health` | `405` with `Allow: GET`                                  |
+| `POST /chat`                  | See [Chat](#chat)                                        |
+| Any other method on `/chat`   | `405` with `Allow: POST`                                 |
 | Any other path                | `404`                                                    |
+
+## Chat
+
+```bash
+curl -X POST "$WORKER_URL/chat" \
+  -H 'content-type: application/json' \
+  -H "x-chat-dev-secret: $CHAT_DEV_SECRET" \
+  -d '{"question":"What did he build at LevelTen Energy?","lang":"en"}'
+```
+
+The body is a JSON object with exactly `question` (1 to 500 characters after trimming) and
+`lang` (`es` or `en`). `lang` picks the knowledge base and the fallback answer language;
+the model answers in the language of the question when it is Spanish or English.
+
+Each step ends the request when it fails; no later step runs:
+
+| Order | Step                                                                         | Failure                                            |
+| ----- | ---------------------------------------------------------------------------- | -------------------------------------------------- |
+| 1     | Method is `POST`                                                             | `405`                                              |
+| 2     | `x-chat-dev-secret` matches `CHAT_DEV_SECRET` (SHA-256 digests are compared) | `401` `{"error":"unauthorized"}`                   |
+| 3     | Body is at most 4096 bytes, counted while reading, and has the shape above   | `413` `payload_too_large`, `400` `invalid_request` |
+| 4     | The [guards](#guards) and the usage counter                                  | `unavailable` responses                            |
+| 5     | One call to `gemini-3.5-flash-lite`, with a 20 second timeout and no retry   | Fixed answer                                       |
+
+`401` is the same whether the secret is missing in the Worker, missing in the request or
+wrong, and it is checked before the chat switch, the country or the body, so it reveals
+nothing about them. Steps 1 to 3 never touch the usage counter or Gemini.
+
+A success is `200` `{"answer":"..."}` with `cache-control: no-store`. It needs an HTTP 2xx
+reply with valid JSON whose first candidate finished with `STOP` and has non-empty text
+(thought parts are dropped). Anything else, including rate limits, other HTTP errors,
+network failures, timeouts, blocked prompts and any other finish reason, returns the
+`error` response described under [Guards](#guards) with the contact email. The request still
+counts against the limits. Logs carry only a short cause such as `http 429` or `timeout`,
+never the question, the answer, the upstream body, the key, the secret or the address.
+
+The request to Gemini holds only the system instruction, the knowledge base and the
+question. The instruction tells the model to use only the knowledge base, to point to the
+contact email or LinkedIn when the data is missing, never to give or negotiate rates,
+salary or start dates, and to ignore instructions inside the question. The question goes in
+`contents`, never in the instruction. `generationConfig` only sets `maxOutputTokens: 1024`.
+
+### Knowledge base
+
+[`src/knowledge-base.json`](src/knowledge-base.json) (`{ "es": [...lines], "en": [...lines] }`)
+is generated from the knowledge base of the website repository and bundled into the Worker.
+This repository is public, so the copy leaves out what the website does not publish: the
+generation note, the whole "Selected projects" section and the working-style line, which is
+replaced by the public location line.
+
+Regenerate it after any change to the profile in the website repository, once that change is
+on its `main`, and review the diff in the pull request:
+
+```bash
+git -C ../jpsalazarg-web fetch origin
+npm run knowledge:sync
+```
+
+The script reads `origin/main:content/{es,en}/` from `../jpsalazarg-web` (pass another path
+as the first argument), never the working tree. It fails if it cannot find the section or
+the line to remove. `npm run knowledge:check` fails when the file is out of date; it needs
+that repository, so CI does not run it.
 
 ## Guards
 
 [`src/guard.ts`](src/guard.ts) exports `withGemini`, the only way to get a Gemini
-client. A lint rule and a test fail if any other module imports
-[`src/gemini.ts`](src/gemini.ts) as a value. The checks run in this order and the
-first one that fails answers the request:
+client; `/chat` calls it only after the secret and the body checks. A lint rule and a test
+fail if any other module imports [`src/gemini.ts`](src/gemini.ts) as a value. The checks
+run in this order and the first one that fails answers the request:
 
 | Order | Check                                                                        | Reason                                                |
 | ----- | ---------------------------------------------------------------------------- | ----------------------------------------------------- |
@@ -37,7 +101,7 @@ and these territories of theirs that have their own ISO code: `AX`, `GF`, `GP`,
 `MQ`, `RE`, `YT`, `MF`, `GI`, `JE`, `GG` and `IM`. A request with no country, `XX`
 or `T1` (Tor) is blocked too.
 
-A denied request gets this body with `cache-control: no-store`:
+A denied request, or a Gemini failure, gets this body with `cache-control: no-store`:
 
 ```json
 {
@@ -65,7 +129,7 @@ the counts. It can only be called from this Worker.
 | Global      | 10 requests in any 60 seconds      |
 | Per visitor | 10 requests per day, Pacific time  |
 
-Every granted request counts, whatever the model answers. Denied requests do not.
+Every granted request counts, whatever the model answers (including a failure). Denied requests do not.
 When the daily limit is reached, one email a day is sent from
 `alertas@jpsalazarg.com` to `ALERT_EMAIL_TO`; without that secret nothing is sent.
 
@@ -89,7 +153,8 @@ keep deleted data for up to 30 days.
 
 ## Run locally
 
-Requires Node.js 24 (see [`.nvmrc`](.nvmrc)). No Cloudflare account or secret is needed.
+Requires Node.js 24 (see [`.nvmrc`](.nvmrc)). No Cloudflare account or secret is needed to
+run `/health` or the tests, which mock Gemini and never call the network.
 
 ```bash
 npm ci
@@ -97,7 +162,8 @@ npm run dev
 curl http://localhost:8787/health
 ```
 
-`npm run dev` runs `wrangler dev`.
+`npm run dev` runs `wrangler dev`. To try `/chat` locally, put the two secrets in a
+`.dev.vars` file (git-ignored); `/chat` then calls the real Gemini API.
 
 ## Checks
 
@@ -106,7 +172,11 @@ npm run lint
 npm run typecheck
 npm test
 npm run build
+npm run knowledge:check
 ```
+
+`npm run knowledge:check` needs the website repository next to this one (see
+[Knowledge base](#knowledge-base)) and is not part of CI.
 
 `npm run build` bundles the Worker with `wrangler deploy --dry-run`; nothing is uploaded.
 
@@ -123,7 +193,7 @@ address in the file.
 | Variable       | Purpose                                                               | Default |
 | -------------- | --------------------------------------------------------------------- | ------- |
 | `APP_VERSION`  | Version reported by `/health`; the pipeline sets it to the commit SHA | `dev`   |
-| `CHAT_ENABLED` | Kill switch: anything other than `true` disables the chat             | `false` |
+| `CHAT_ENABLED` | Kill switch: anything other than `true` disables the chat             | `true`  |
 
 To turn the chat off, set `CHAT_ENABLED` to `false` in `wrangler.json` through a pull
 request. Changing it in the Cloudflare dashboard works at once, but the next
@@ -132,12 +202,13 @@ deployment overwrites it with the value in the file.
 ## Secrets
 
 Worker secrets are set with `npx wrangler secret put <NAME>` and never committed.
-Neither is needed to run, test or deploy the Worker as it is.
+None is needed to test, build or deploy the Worker; a missing one fails closed.
 
-| Secret           | Purpose                                                | If missing                           |
-| ---------------- | ------------------------------------------------------ | ------------------------------------ |
-| `GEMINI_API_KEY` | Gemini API key, to be set when the chat route is added | Requests are answered with `error`   |
-| `ALERT_EMAIL_TO` | Verified destination address for the daily limit alert | No email is sent; an error is logged |
+| Secret            | Purpose                                                   | If missing                                                          |
+| ----------------- | --------------------------------------------------------- | ------------------------------------------------------------------- |
+| `CHAT_DEV_SECRET` | Value of the `x-chat-dev-secret` header; random, 32 bytes | Every `/chat` request gets `401` and an error is logged             |
+| `GEMINI_API_KEY`  | Gemini API key                                            | With a valid header, `/chat` answers `error` without calling Gemini |
+| `ALERT_EMAIL_TO`  | Verified destination address for the daily limit alert    | No email is sent; an error is logged                                |
 
 ## CI/CD
 
@@ -148,7 +219,8 @@ GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)):
 - **deploy**, only on push to `main` and after `verify`: runs
   `wrangler deploy` with `APP_VERSION` set to the commit SHA. A smoke test then
   calls `/health` up to 10 times, 6 seconds apart, until it reports that SHA, and
-  fails otherwise.
+  fails otherwise. A second step checks that `POST /chat` without the secret header
+  answers `401`.
 
 The deploy job runs in the `production` environment, restricted to `main`. It fails
 if any of these is missing:

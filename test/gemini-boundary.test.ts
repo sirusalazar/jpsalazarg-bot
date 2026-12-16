@@ -76,6 +76,7 @@ describe('createGeminiClient', () => {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-goog-api-key': 'test-key' },
         body: '{"contents":[]}',
+        signal: expect.any(AbortSignal),
       },
     );
   });
