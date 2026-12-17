@@ -133,6 +133,10 @@ Every granted request counts, whatever the model answers (including a failure). 
 When the daily limit is reached, one email a day is sent from
 `alertas@jpsalazarg.com` to `ALERT_EMAIL_TO`; without that secret nothing is sent.
 
+`DAILY_LIMIT_OVERRIDE` in `wrangler.json` (an integer from 1 to 399) temporarily lowers the
+global daily limit, for example to test the alert. Any other value leaves it at 400, so it
+can never raise the limit.
+
 The migration tag `v1` is permanent. Renaming or deleting the class needs a new
 migration (`renamed_classes` or `deleted_classes`), never an edit to `v1`.
 

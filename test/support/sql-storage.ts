@@ -42,8 +42,8 @@ export function createSqlStorage() {
   return { db, faults, rows, storage: { sql, transactionSync } };
 }
 
-export function createCounter() {
+export function createCounter(env: Partial<Env> = {}) {
   const database = createSqlStorage();
   const ctx = { storage: database.storage } as unknown as DurableObjectState;
-  return { ...database, counter: new UsageCounter(ctx, {} as Env) };
+  return { ...database, counter: new UsageCounter(ctx, env as Env) };
 }
