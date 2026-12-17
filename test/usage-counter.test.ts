@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeIp } from '../src/usage-counter';
+import { dailyLimit, normalizeIp } from '../src/usage-counter';
 import { createCounter } from './support/sql-storage';
 
 const NOON = Date.parse('2026-12-14T20:00:00Z');
@@ -184,6 +184,39 @@ describe('late request from a previous day', () => {
     expect(newer).toMatchObject({ allowed: true });
     expect(harness.rows('daily')).toEqual([{ day: '2026-12-15', n: 1 }]);
     expect(harness.rows('salts')).toHaveLength(1);
+  });
+});
+
+describe('dailyLimit', () => {
+  it.each([
+    ['2', 2],
+    ['399', 399],
+    [undefined, 400],
+    ['', 400],
+    ['0', 400],
+    ['400', 400],
+    ['1000', 400],
+    ['-1', 400],
+    ['2.5', 400],
+    [' 2', 400],
+    ['abc', 400],
+  ])('maps %j to %i', (value, expected) => {
+    expect(dailyLimit({ DAILY_LIMIT_OVERRIDE: value })).toBe(expected);
+  });
+});
+
+describe('lowered daily limit', () => {
+  it('grants 2 requests, alerts on the second and denies the third without counting it', async () => {
+    const harness = createCounter({ DAILY_LIMIT_OVERRIDE: '2' });
+    const [first, second] = await grant(harness, 2);
+
+    expect(first).toEqual({ allowed: true, alert: false });
+    expect(second).toEqual({ allowed: true, alert: true });
+    expect(await harness.counter.consume('203.0.113.9', NOON + 2 * SPACING)).toEqual({
+      allowed: false,
+      reason: 'daily_limit',
+    });
+    expect(harness.rows('daily')).toEqual([{ day: '2026-12-14', n: 2 }]);
   });
 });
 

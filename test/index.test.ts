@@ -80,7 +80,11 @@ describe('wrangler.json', () => {
   });
 
   it('enables the chat behind the development secret', () => {
-    expect(config.vars).toEqual({ APP_VERSION: 'dev', CHAT_ENABLED: 'true' });
+    expect(config.vars).toEqual({
+      APP_VERSION: 'dev',
+      CHAT_ENABLED: 'true',
+      DAILY_LIMIT_OVERRIDE: '2',
+    });
   });
 
   it('binds the usage counter as a SQLite Durable Object', () => {
