@@ -9,7 +9,7 @@
   "vars": {
     "APP_VERSION": "dev",
     "CHAT_ENABLED": "true",
-    "DAILY_LIMIT_OVERRIDE": "2"
+    "DAILY_LIMIT_OVERRIDE": "4"
   },
   "durable_objects": {
     "bindings": [{ "name": "USAGE", "class_name": "UsageCounter" }]
