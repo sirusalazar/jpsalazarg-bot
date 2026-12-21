@@ -9,7 +9,6 @@ export interface Env {
   GEMINI_API_KEY?: string;
   CHAT_DEV_SECRET?: string;
   ALERT_EMAIL_TO?: string;
-  DAILY_LIMIT_OVERRIDE?: string;
   USAGE: DurableObjectNamespace<UsageCounter>;
   EMAIL: SendEmail;
 }
