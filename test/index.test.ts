@@ -88,7 +88,7 @@ describe('wrangler.json', () => {
     expect(config.vars).toEqual({
       APP_VERSION: 'dev',
       CHAT_ENABLED: 'true',
-      DAILY_LIMIT_OVERRIDE: '2',
+      DAILY_LIMIT_OVERRIDE: '4',
     });
   });
 
