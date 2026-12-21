@@ -133,6 +133,10 @@ Every granted request counts, whatever the model answers (including a failure). 
 When the daily limit is reached, one email a day is sent from
 `alertas@jpsalazarg.com` to `ALERT_EMAIL_TO`; without that secret nothing is sent.
 
+`DAILY_LIMIT_OVERRIDE` in `wrangler.json` (an integer from 1 to 399) temporarily lowers the
+global daily limit, for example to test the alert. Any other value leaves it at 400, so it
+can never raise the limit.
+
 The migration tag `v1` is permanent. Renaming or deleting the class needs a new
 migration (`renamed_classes` or `deleted_classes`), never an edit to `v1`.
 
@@ -198,6 +202,12 @@ address in the file.
 To turn the chat off, set `CHAT_ENABLED` to `false` in `wrangler.json` through a pull
 request. Changing it in the Cloudflare dashboard works at once, but the next
 deployment overwrites it with the value in the file.
+
+### Logs
+
+Workers Logs keeps what the Worker writes with `console` for seven days, within the free
+daily allowance. Invocation logs are off. A sent
+alert logs its message id and a failed one only the error code, never the destination address.
 
 ## Secrets
 

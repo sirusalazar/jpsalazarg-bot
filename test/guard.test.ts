@@ -25,7 +25,7 @@ function request({
 }
 
 function setup(overrides: Partial<Env> = {}) {
-  const harness = createCounter();
+  const harness = createCounter(overrides);
   const consume = vi.fn((ip: string, now: number) => harness.counter.consume(ip, now));
   const send = vi.fn().mockResolvedValue({ messageId: 'id' });
   const env = {
@@ -221,11 +221,28 @@ describe('daily limit alert', () => {
       text: expect.stringContaining('400 requests for 2026-12-14'),
     });
     expect(JSON.stringify(harness.send.mock.calls)).not.toContain(IP);
+    expect(console.log).toHaveBeenCalledExactlyOnceWith('Daily limit alert sent', 'id');
 
     vi.setSystemTime(new Date('2026-12-15T20:00:00Z'));
     await reachLimit(harness);
 
     expect(harness.send).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports the lowered limit and is sent once', async () => {
+    const harness = setup({ DAILY_LIMIT_OVERRIDE: '2' });
+
+    const first = await harness.run();
+    const second = await harness.run();
+    harness.use.mockClear();
+    await expectDenied(harness, await harness.run(), 'daily_limit');
+    await Promise.all(harness.pending);
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(harness.send).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ text: expect.stringContaining('2 requests for 2026-12-14') }),
+    );
   });
 
   it('does not change the response when sending fails', async () => {

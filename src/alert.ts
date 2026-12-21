@@ -1,5 +1,5 @@
 import type { Env } from './index';
-import { DAILY_LIMIT } from './usage-counter';
+import { dailyLimit } from './usage-counter';
 
 const SENDER = 'alertas@jpsalazarg.com';
 
@@ -9,12 +9,13 @@ export async function sendDailyLimitAlert(env: Env, day: string): Promise<void> 
     return;
   }
   try {
-    await env.EMAIL.send({
+    const { messageId } = await env.EMAIL.send({
       from: SENDER,
       to: env.ALERT_EMAIL_TO,
       subject: `jpsalazarg-bot: daily limit reached (${day})`,
-      text: `The assistant reached its limit of ${DAILY_LIMIT} requests for ${day} (Pacific time). New requests are rejected until the next day.`,
+      text: `The assistant reached its limit of ${dailyLimit(env)} requests for ${day} (Pacific time). New requests are rejected until the next day.`,
     });
+    console.log('Daily limit alert sent', messageId);
   } catch (error) {
     // The error message may quote the destination address, so only its code is logged.
     const { code, name } = error as { code?: string; name?: string };

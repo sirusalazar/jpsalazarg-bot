@@ -8,6 +8,13 @@ export const MINUTE_LIMIT = 10;
 export const VISITOR_LIMIT = 10;
 const WINDOW_MS = 60_000;
 
+export function dailyLimit(env: Pick<Env, 'DAILY_LIMIT_OVERRIDE'>): number {
+  const raw = env.DAILY_LIMIT_OVERRIDE;
+  if (typeof raw !== 'string' || !/^[1-9]\d*$/.test(raw)) return DAILY_LIMIT;
+  const value = Number(raw);
+  return value < DAILY_LIMIT ? value : DAILY_LIMIT;
+}
+
 export type ConsumeResult =
   | { allowed: true; alert: boolean }
   | {
@@ -63,7 +70,13 @@ function saltFor(sql: SqlStorage, day: string): string {
   return salt;
 }
 
-function consumeWith(sql: SqlStorage, day: string, hash: string, nowMs: number): ConsumeResult {
+function consumeWith(
+  sql: SqlStorage,
+  day: string,
+  hash: string,
+  nowMs: number,
+  limit: number,
+): ConsumeResult {
   const count = (query: string, ...bindings: string[]): number =>
     sql.exec<{ n: number }>(query, ...bindings).toArray()[0]?.n ?? 0;
 
@@ -73,7 +86,7 @@ function consumeWith(sql: SqlStorage, day: string, hash: string, nowMs: number):
   sql.exec('DELETE FROM hits WHERE ts < ?', nowMs - WINDOW_MS);
 
   const today = count('SELECT n FROM daily WHERE day = ?', day);
-  if (today >= DAILY_LIMIT) return { allowed: false, reason: 'daily_limit' };
+  if (today >= limit) return { allowed: false, reason: 'daily_limit' };
   if (count('SELECT COUNT(*) AS n FROM hits') >= MINUTE_LIMIT) {
     return { allowed: false, reason: 'rate_limit' };
   }
@@ -93,7 +106,7 @@ function consumeWith(sql: SqlStorage, day: string, hash: string, nowMs: number):
   );
 
   const alert =
-    today + 1 >= DAILY_LIMIT && count('SELECT COUNT(*) AS n FROM alerts WHERE day = ?', day) === 0;
+    today + 1 >= limit && count('SELECT COUNT(*) AS n FROM alerts WHERE day = ?', day) === 0;
   if (alert) sql.exec('INSERT INTO alerts (day) VALUES (?)', day);
 
   return { allowed: true, alert };
@@ -116,7 +129,9 @@ export class UsageCounter extends DurableObject<Env> {
 
     const hash = await hashVisitor(salt, normalizeIp(ip));
     return storage.transactionSync(() =>
-      isStale(storage.sql, day) ? stale : consumeWith(storage.sql, day, hash, nowMs),
+      isStale(storage.sql, day)
+        ? stale
+        : consumeWith(storage.sql, day, hash, nowMs, dailyLimit(this.env)),
     );
   }
 }
