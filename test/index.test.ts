@@ -64,6 +64,10 @@ describe('wrangler.json', () => {
     });
   });
 
+  it('keeps console logs but no invocation logs', () => {
+    expect(config.observability).toEqual({ logs: { enabled: true, invocation_logs: false } });
+  });
+
   it('declares exactly these keys and no routes', () => {
     expect(Object.keys(config).sort()).toEqual([
       '$schema',
@@ -72,6 +76,7 @@ describe('wrangler.json', () => {
       'main',
       'migrations',
       'name',
+      'observability',
       'preview_urls',
       'send_email',
       'vars',

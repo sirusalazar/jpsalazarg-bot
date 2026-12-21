@@ -203,6 +203,12 @@ To turn the chat off, set `CHAT_ENABLED` to `false` in `wrangler.json` through a
 request. Changing it in the Cloudflare dashboard works at once, but the next
 deployment overwrites it with the value in the file.
 
+### Logs
+
+Workers Logs keeps what the Worker writes with `console` for seven days, within the free
+daily allowance. Invocation logs are off. A sent
+alert logs its message id and a failed one only the error code, never the destination address.
+
 ## Secrets
 
 Worker secrets are set with `npx wrangler secret put <NAME>` and never committed.

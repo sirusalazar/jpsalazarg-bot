@@ -5,6 +5,7 @@
   "compatibility_date": "2026-12-06",
   "workers_dev": true,
   "preview_urls": false,
+  "observability": { "logs": { "enabled": true, "invocation_logs": false } },
   "vars": {
     "APP_VERSION": "dev",
     "CHAT_ENABLED": "true",

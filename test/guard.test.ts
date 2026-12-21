@@ -221,6 +221,7 @@ describe('daily limit alert', () => {
       text: expect.stringContaining('400 requests for 2026-12-14'),
     });
     expect(JSON.stringify(harness.send.mock.calls)).not.toContain(IP);
+    expect(console.log).toHaveBeenCalledExactlyOnceWith('Daily limit alert sent', 'id');
 
     vi.setSystemTime(new Date('2026-12-15T20:00:00Z'));
     await reachLimit(harness);
